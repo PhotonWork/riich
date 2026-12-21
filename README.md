@@ -42,3 +42,12 @@ pnpm dev
 - 改编自 [Miai Practice](https://github.com/hippo101211-sketch/miai-practice/tree/03bfa3cef6c2ff354e84e11c725221271927f519)，保留其 RiichiEnv、Mikiri 的 WebAssembly 构建和牌面资源，重做牌桌及训练流程，加入中文、音效、恶手统计、记录与回看。
 - [Miai Mahjong by nanomena](https://riichi.miai.moe/)，Copyright (c) 2026 nanomena。[原始权重](https://github.com/nanomena/mikiri/releases/tag/v2612) 未改动。SHA-256 为 `00c647edef44bccef45b5df36ee5f2181fc6070bd26253968461dcb3892bae04`。分发须保留 [Miai Model License 1.0](public/licenses/MODEL-LICENSE.txt) 与署名。
 - 其他授权请见 [NOTICE](public/licenses/NOTICE.txt)。请仅用于独立牌桌训练，不用于线上对人实时辅助。
+
+## 导入第三方牌谱
+
+在主页或「我的牌谱」点「导入牌谱」，选择文件或粘贴文本。确认初始座位、东南战或东风战、Miai 打法后点「开始分析」。
+
+- 天凤支持公开的 `log=` 链接、牌谱编号、XML / MJLOG 文件（含 gzip 压缩）、天凤格式 JSON。链接获取由 `python3 serve.py` 提供，开发服务器和纯静态托管请使用文件。
+- 雀魂支持已导出的天凤格式 JSON、含 RecordNewRound 等事件的 JSON 和常规 GameDetailRecords 二进制文件。仅有 `paipu=` 编号的分享链接不含可直接读取的完整数据。无法获取的私密牌谱、三麻和特殊规则不在支持范围内。
+- 也支持 MJAI 事件数组、逐行 JSON 及雀研完整导出的记录。请选择含有本人手牌的座位。导入时只使用所选座位可见的信息，保留该座位的牌谱和决策摘要。未记录的过牌不推断。因规则、赤牌设置与日志完整度不同，统计可能与平台复盘不完全一致。
+- 文件不会上传。输入天凤链接时，本地服务只向天凤请求该编号的公开对局。导入的统计会与本地陪练一起显示，可切换「成绩来源」单独查看。相同事件和座位重新分析时更新原记录。

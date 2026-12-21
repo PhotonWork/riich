@@ -1804,3 +1804,121 @@ input {
     margin-top: -8px;
   }
 }
+.importer {
+  width: min(510px, 100%);
+}
+.importer .dropzone {
+  display: grid;
+  justify-items: center;
+  padding: 24px 10px;
+  gap: 9px;
+  border: 1px dashed #68bfaa7a;
+  background: #15423b55;
+  color: var(--green);
+  border-radius: 12px;
+  text-align: center;
+  cursor: pointer;
+  position: relative;
+}
+.dropzone input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.importer textarea {
+  display: block;
+  width: 100%;
+  font: inherit;
+  color: #eef5f5;
+  background: #101c20;
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  resize: vertical;
+}
+.playerSelect {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.playerSelect button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: start;
+  min-width: 0;
+}
+.playerSelect b {
+  color: var(--gold);
+}
+.busy {
+  display: grid;
+  gap: 16px;
+}
+.busy progress {
+  width: 100%;
+}
+.historyList button > div:first-child {
+  overflow-wrap: anywhere;
+  max-width: 44%;
+}
+.lastGames > button > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 660px) {
+  .heroText .buttons button {
+    padding: 8px 10px;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .heroText .buttons button:last-child {
+    padding-inline: 8px;
+  }
+  .heroArt {
+    top: 35%;
+  }
+  .heroText {
+    padding: 20px 5%;
+  }
+}
+.sources {
+  margin-left: auto;
+  appearance: auto;
+  background: #19292e;
+  color: #c2d5d1;
+  border: 1px solid var(--line);
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 9px;
+}
+@media (max-width: 660px) {
+  .scope {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .sources {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .scope h2 {
+    font-size: 16px;
+    gap: 2px;
+  }
+  .scope .tabs button {
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+  .scope .tabs {
+    margin-left: auto;
+  }
+  .heroText .buttons {
+    gap: 4px;
+  }
+  .heroText .buttons button {
+    padding: 8px 7px;
+  }
+}

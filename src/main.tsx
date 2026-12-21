@@ -1,3 +1,4 @@
+import { Import } from './ui/Import.tsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AiClient } from './ai/client.ts';
@@ -23,7 +24,7 @@ function load(progress?: (a: number, b: number | null) => void) {
     progress ? AiClient.defaultWorkers() : 1,
   ));
 }
-type Page = 'history' | 'new' | 'settings' | 'info' | null;
+type Page = 'import' | 'history' | 'new' | 'settings' | 'info' | null;
 const configKey = 'riich.settings.v1';
 const defaults: Settings = { half: true, bot: 'B', volume: 55, voice: true, pace: 450, noCall: false };
 function settings(): Settings {
@@ -73,7 +74,7 @@ function App() {
     advance = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    if (!started && home && page !== 'history' && boot) {
+    if (!started && home && page !== 'history' && page !== 'import' && boot) {
       const old = ai;
       void boot.then(
         () => old.dispose(),
@@ -371,6 +372,7 @@ function App() {
       </header>
       {home ? (
         <Home
+          openImport={() => setPage('import')}
           all={all}
           start={openNew}
           history={(id) => history(undefined, id)}
@@ -439,11 +441,22 @@ function App() {
         <div
           className="shade"
           onClick={(e) => {
-            if (e.target === e.currentTarget && page) close();
+            if (e.target === e.currentTarget && page && page !== 'import') close();
           }}
         >
-          {page === 'history' ? (
+          {page === 'import' ? (
+            <Import
+              engine={async () => {
+                await load();
+                return ai;
+              }}
+              bot={cfg.bot}
+              close={close}
+              done={(id) => history(undefined, id)}
+            />
+          ) : page === 'history' ? (
             <History
+              openImport={() => setPage('import')}
               live={started ? record : undefined}
               engine={async () => {
                 await load();

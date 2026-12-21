@@ -23,12 +23,14 @@ export function Metrics({ items }: { items: Entry[] }) {
   );
 }
 export function Home({
+  openImport,
   all,
   start,
   history,
   resume,
   info,
 }: {
+  openImport: () => void;
   all: Entry[];
   start: () => void;
   history: (id?: string) => void;
@@ -36,7 +38,16 @@ export function Home({
   info: () => void;
 }) {
   const [mode, setMode] = useState(0);
-  const items = useMemo(() => all.filter((g) => !mode || (mode === 1 ? g.half : !g.half)), [all, mode]);
+  const [source, filter] = useState('all');
+  const items = useMemo(
+    () =>
+      all.filter(
+        (g) =>
+          (source === 'all' || (source === 'import') === Boolean(g.source)) &&
+          (!mode || (mode === 1 ? g.half : !g.half)),
+      ),
+    [all, mode, source],
+  );
   const r = useMemo(() => summary(items), [items]);
   const v = combined(items);
   return (
@@ -65,6 +76,7 @@ export function Home({
               <Icon name="history" />
               我的牌谱
             </button>
+            <button onClick={openImport}>导入牌谱</button>
           </div>
         </div>
       </div>
@@ -75,6 +87,16 @@ export function Home({
             <Icon name="info" size={16} />
           </button>
         </h2>
+        <select
+          className="sources"
+          aria-label="成绩来源"
+          value={source}
+          onChange={(e) => filter(e.target.value)}
+        >
+          <option value="all">所有来源</option>
+          <option value="local">本地陪练</option>
+          <option value="import">导入牌谱</option>
+        </select>
         <div className="tabs">
           {['全部', '东南战', '东风战'].map((label, i) => (
             <button className={mode === i ? 'sel' : ''} key={label} onClick={() => setMode(i)}>
@@ -143,7 +165,9 @@ export function Home({
                     {g.finished ? '第 ' + placement(g) + ' 位' : '未完赛'}
                   </span>
                   <span>
-                    {g.half ? '东南战' : '东风战'} · {styles[g.bot]}
+                    {g.source
+                      ? g.source + ' · ' + g.player
+                      : (g.half ? '东南战' : '东风战') + ' · ' + styles[g.bot]}
                   </span>
                   <small>
                     {new Date(g.date).toLocaleString('zh-CN', {

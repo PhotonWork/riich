@@ -3,6 +3,9 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import sys
+import re
+from urllib.error import URLError
+from urllib.request import Request
 from urllib.request import urlopen
 import webbrowser
 
@@ -13,6 +16,28 @@ URL = "http://127.0.0.1:5180/"
 class Handler(SimpleHTTPRequestHandler):
     extensions_map = dict(SimpleHTTPRequestHandler.extensions_map,
                           **{".mjs": "text/javascript", ".wasm": "application/wasm"})
+
+    def do_GET(self):
+        # No arbitrary proxy targets. Only the public Tenhou log identifier is sent.
+        match = re.fullmatch(r"/api/tenhou/([0-9]{10}gm-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{8})",self.path,re.I)
+        if not match:
+            return super().do_GET()
+        if self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin","none"):
+            return self.send_error(403)
+        try:
+            req = Request("https://tenhou.net/0/log/?" + match.group(1), headers={"User-Agent": "Riich/1.0"})
+            with urlopen(req, timeout=18) as response:
+                data = response.read(2 * 1024 * 1024 + 1)
+            if len(data)>2*1024*1024 or not (b"<mjloggm" in data[:256] or data.startswith(bytes([31,139]))):
+                return self.send_error(404)
+        except (URLError, OSError):
+            return self.send_error(502)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control","no-store")
+        self.end_headers()
+        self.wfile.write(data)
 
     def translate_path(self, path):
         # Git tracks generated bundles in dist and shared resources only once in public.

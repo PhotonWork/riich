@@ -13,6 +13,8 @@ export type Decision = {
   bad: boolean;
 };
 export type RecordData = {
+  source?: string;
+  player?: string;
   id: string;
   date: number;
   half: boolean;

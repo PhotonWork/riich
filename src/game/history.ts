@@ -16,6 +16,8 @@ export function indexEntry(game: RecordData) {
   const closed = handList(game).filter((h) => h.closed);
   return {
     id,
+    source: game.source,
+    player: game.player,
     seat,
     date,
     scores,

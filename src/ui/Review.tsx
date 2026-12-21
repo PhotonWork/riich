@@ -1,7 +1,7 @@
 import { Metrics } from './Home.tsx';
 import { placement, handList } from '../game/results.ts';
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { Decision, RecordData, stats, title, verdict, pct, styles } from '../game/review.ts';
+import { rounds, Decision, RecordData, stats, title, verdict, pct, styles } from '../game/review.ts';
 import { applyEvents, emptyTable } from '../game/table.ts';
 import type { AiClient } from '../ai/client.ts';
 import { reanalyze } from '../game/reanalyze.ts';
@@ -146,6 +146,7 @@ function Recomputed({
   return <Advice m={answer} />;
 }
 export function History({
+  openImport,
   live,
   engine,
   all,
@@ -156,6 +157,7 @@ export function History({
 }: {
   live?: RecordData;
   engine: () => Promise<AiClient>;
+  openImport: () => void;
   all: Entry[];
   current: string;
   initial?: Decision;
@@ -221,7 +223,10 @@ export function History({
       ) : !item ? (
         <>
           <Stats list={[]} total={combined(all)} />
-          <p className="muted">本地共 {all.length} 场 · 含未完成对局，按有效决策次数合并统计</p>
+          <div className="between">
+            <small>本地共 {all.length} 场 · 按有效决策次数合并统计</small>
+            <button onClick={openImport}>导入牌谱</button>
+          </div>
           {all.length === 0 && <p className="empty">完成第一次选择后自动记录</p>}
           <div className="historyList">
             {all.map((g) => {
@@ -230,7 +235,9 @@ export function History({
                 <button key={g.id} onClick={() => show(g.id)}>
                   <div>
                     <b>
-                      {g.half ? '东南战' : '东风战'} · {styles[g.bot]}
+                      {g.source
+                        ? g.source + ' · ' + g.player
+                        : (g.half ? '东南战' : '东风战') + ' · ' + styles[g.bot]}
                     </b>
                     <small>{new Date(g.date).toLocaleString('zh-CN', { hour12: false })}</small>
                   </div>
@@ -341,6 +348,11 @@ export function History({
         <>
           <Stats list={moves} />
           <Metrics items={[indexEntry(item)]} />
+          {item.source && (
+            <p className="muted">
+              {item.source} · {item.player} · 起始{rounds[item.seat]}家 · 仅统计有明确记录的动作
+            </p>
+          )}
           <div className="between">
             <span>
               {item.finished ? '第 ' + placement(item) + ' 位 · ' : ''}
