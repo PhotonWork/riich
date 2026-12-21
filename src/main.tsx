@@ -1,0 +1,478 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { AiClient } from './ai/client.ts';
+import { Driver, Action, Reveal, Settings } from './game/driver.ts';
+import { applyEvents, emptyTable } from './game/table.ts';
+import { Decision, judge, Option, options, RecordData, rounds, styles } from './game/review.ts';
+import { games, save } from './game/history.ts';
+import { unlock, play } from './sound.ts';
+import { Board } from './ui/Board.tsx';
+import { Stats, Advice, Rows, History } from './ui/Review.tsx';
+import { End } from './ui/End.tsx';
+import { Icon, Logo } from './ui/Icons.tsx';
+import './style.css';
+
+const ai = new AiClient();
+type Page = 'history' | 'new' | 'settings' | 'info' | null;
+const configKey = 'riich.settings.v1';
+const defaults: Settings = { half: true, bot: 'B', volume: 55, pace: 450, noCall: false };
+function settings(): Settings {
+  try {
+    return { ...defaults, ...JSON.parse(localStorage.getItem(configKey) ?? '{}') };
+  } catch {
+    return defaults;
+  }
+}
+function fresh(cfg: Settings): RecordData {
+  return {
+    id: crypto.randomUUID(),
+    date: Date.now(),
+    half: cfg.half,
+    bot: cfg.bot,
+    seat: Math.floor(Math.random() * 4),
+    scores: [25000, 25000, 25000, 25000],
+    moves: [],
+    events: [],
+    model: 'Miai riichi-4p-2612',
+    finished: false,
+  };
+}
+const canSkip = (l: Action[]) =>
+  l.some((a) => a.type === 'none') && l.every((a) => ['chi', 'pon', 'daiminkan', 'none'].includes(a.type));
+function App() {
+  const [cfg, setCfg] = useState(settings);
+  const prefs = useRef(cfg);
+  const [record, setRecord] = useState(() => fresh(cfg));
+  const [s, setTable] = useState(() => emptyTable(record.seat));
+  const [legal, setLegal] = useState<Action[]>([]);
+  const [moves, setMoves] = useState<Decision[]>([]);
+  const [reveal, setReveal] = useState<Reveal | null>(null);
+  const [ready, setReady] = useState(false),
+    [progress, setProgress] = useState(0);
+  const [error, setError] = useState(''),
+    [warning, setWarning] = useState('');
+  const [page, setPage] = useState<Page>(null);
+  const [all, setAll] = useState<RecordData[]>([]);
+  const [initial, setInitial] = useState<Decision>();
+  const [draft, setDraft] = useState(cfg);
+  const choose = useRef<((i: number) => void) | null>(null),
+    advance = useRef<(() => void) | null>(null);
+
+  const lastVolume = useRef(cfg.volume || 55);
+  const update = (p: Partial<Settings>) => {
+    Object.assign(prefs.current, p);
+    const v = { ...prefs.current };
+    setCfg(v);
+    try {
+      localStorage.setItem(configKey, JSON.stringify(v));
+    } catch {
+      setWarning('浏览器禁止保存设置');
+    }
+  };
+  const act = (i: number) => {
+    if (!choose.current || !legal[i]) return;
+    unlock();
+    const done = choose.current;
+    choose.current = null;
+    setLegal([]);
+    done(i);
+  };
+  const newGame = (p: Settings) => {
+    update(p);
+    const item = fresh(p);
+    setRecord(item);
+    setTable(emptyTable(item.seat));
+    setLegal([]);
+    setMoves([]);
+    setPage(null);
+    setReveal(null);
+    setError('');
+  };
+  const history = async (m?: Decision) => {
+    setInitial(m);
+    const list = await games().catch(() => {
+      setWarning('无法读取本地历史');
+      return [];
+    });
+    const live = record.moves.length || record.finished ? [structuredClone({ ...record, moves })] : [];
+    setAll([...live, ...list.filter((r) => r.id !== record.id)]);
+    setPage('history');
+  };
+  useEffect(() => {
+    const start = () => unlock();
+    window.addEventListener('pointerdown', start);
+    window.addEventListener('keydown', start);
+    ai.init(import.meta.env.BASE_URL, (a, b) => setProgress(Math.floor((100 * a) / (b || 51487700))))
+      .then(() => setReady(true))
+      .catch((e) => setError(String(e)));
+    return () => {
+      window.removeEventListener('pointerdown', start);
+      window.removeEventListener('keydown', start);
+    };
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    let table = emptyTable(record.seat),
+      pending: Option[] | undefined;
+    const persist = () => {
+      if (record.moves.length || record.finished)
+        void save(record).catch(() => setWarning('本地存储不可用，请从对局记录导出本场'));
+    };
+    const driver = new Driver(ai, {
+      events(ev) {
+        if (driver.stopped) return;
+        if (
+          pending &&
+          ev.some((e) => e.type === 'start_kyoku' || (e.type === 'dahai' && e.actor === record.seat))
+        ) {
+          pending = undefined;
+          setMoves([...record.moves]);
+        }
+        record.events.push(...ev);
+        table = applyEvents(table, ev);
+        record.scores = table.scores;
+        setTable(table);
+        for (const e of ev) {
+          const side = (Number(e.actor) - record.seat + 4) % 4;
+          const k =
+            e.type === 'tsumo'
+              ? 'draw'
+              : e.type === 'dahai'
+                ? 'drop'
+                : e.type === 'reach'
+                  ? 'reach'
+                  : ['pon', 'chi', 'ankan', 'kakan', 'daiminkan'].includes(e.type)
+                    ? 'call'
+                    : null;
+          if (k) play(k, prefs.current.volume, side);
+        }
+        if (ev.some((e) => e.type === 'dahai' && e.actor === record.seat)) persist();
+      },
+      choose(l) {
+        return new Promise((res) => {
+          choose.current = res;
+          setLegal(l);
+        });
+      },
+      played(move, analysis, accepted) {
+        const result = options(analysis);
+        const choices = pending && move.type === 'dahai' ? pending : result.ordinary;
+        pending = move.type === 'reach' ? result.afterReach : undefined;
+        const round =
+          rounds['ESWN'.indexOf(table.bakaze)] +
+          ['一', '二', '三', '四'][table.kyoku - 1] +
+          '局' +
+          (table.honba ? ' ' + table.honba + '本' : '');
+        const d = {
+          ...judge(move, choices, accepted),
+          round,
+          turn: table.rivers[record.seat].length + 1,
+          at: record.events.length,
+        };
+        record.moves.push(d);
+        // Don't expose the conditional discard until the riichi tile has been played.
+        if (!pending) {
+          setMoves([...record.moves]);
+          persist();
+        }
+      },
+      finish(scores, log) {
+        record.finished = true;
+        record.log = log;
+        record.scores = scores;
+        persist();
+      },
+      reveal(r, final) {
+        if (!final) {
+          persist();
+        }
+        if (r.wins.length) play('win', prefs.current.volume);
+        setMoves([...record.moves]);
+        setReveal(r);
+        return new Promise((res) => {
+          advance.current = res;
+        });
+      },
+    });
+    driver
+      .run({
+        human: record.seat,
+        settings: prefs.current,
+        seed: crypto.getRandomValues(new Uint32Array(1))[0],
+      })
+      .catch((e) => {
+        if (!driver.stopped) {
+          setLegal([]);
+          setError(String(e));
+        }
+      });
+    return () => {
+      driver.stopped = true;
+      choose.current?.(0);
+      choose.current = null;
+      advance.current?.();
+      advance.current = null;
+    };
+  }, [record, ready]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && page) {
+        setPage(null);
+        return;
+      }
+      if (page || reveal || e.repeat) return;
+      if (e.key === 'Escape' || e.key === ' ') {
+        const i = legal.findIndex((a) => a.type === 'none');
+        if (i !== -1) {
+          e.preventDefault();
+          act(i);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  const mute = () => {
+    if (cfg.volume) lastVolume.current = cfg.volume;
+    update({ volume: cfg.volume ? 0 : lastVolume.current });
+    play('drop', prefs.current.volume);
+  };
+  const openNew = () => {
+    setDraft({ ...cfg });
+    setPage('new');
+  };
+  const skip = () => {
+    update({ noCall: !cfg.noCall });
+    if (!cfg.noCall && canSkip(legal)) act(legal.findIndex((a) => a.type === 'none'));
+  };
+  const close = () => setPage(null);
+  const last = moves.at(-1);
+  return (
+    <>
+      <header>
+        <div className="brand">
+          <Logo />
+          <strong>雀研</strong>
+          <span>立直麻将训练场</span>
+        </div>
+        <nav>
+          <button onClick={close} className={page !== 'history' ? 'active' : ''}>
+            <Icon name="table" />
+            练习桌
+          </button>
+          <button onClick={() => history()} className={page === 'history' ? 'active' : ''}>
+            <Icon name="history" />
+            对局记录
+          </button>
+        </nav>
+        <div className="buttons">
+          <button
+            className="plain"
+            onClick={mute}
+            aria-label={cfg.volume ? '静音' : '开启音效'}
+            title={cfg.volume ? '静音' : '开启音效'}
+          >
+            <Icon name={cfg.volume ? 'sound' : 'mute'} size={20} />
+          </button>
+          <button className="plain" onClick={() => setPage('settings')} title="设置" aria-label="设置">
+            <Icon name="set" size={20} />
+          </button>
+          <button className="gold" onClick={openNew}>
+            <Icon name="plus" />
+            新对局
+          </button>
+        </div>
+      </header>
+      <main>
+        <div className="desk">
+          <Board
+            s={s}
+            legal={legal}
+            act={act}
+            half={cfg.half}
+            bot={styles[cfg.bot]}
+            noCall={cfg.noCall}
+            toggle={skip}
+          />
+          {(!ready || !!error) && (
+            <div className="cover">
+              {error ? (
+                <>
+                  <p>
+                    牌桌启动遇到问题
+                    <br />
+                    {error}
+                  </p>
+                  <button onClick={() => location.reload()}>重新加载</button>
+                </>
+              ) : (
+                <>
+                  <Logo />
+                  <b>正在准备牌桌 · {progress}%</b>
+                  <progress max={100} value={progress} />
+                </>
+              )}
+            </div>
+          )}
+        </div>
+        <aside>
+          <Advice m={last} />
+          <Stats list={moves} info={() => setPage('info')} />
+          <section className="recent">
+            <h3>
+              <Icon name="list" />
+              最近决策
+              <button className="plain more" onClick={() => history()}>
+                记录 <Icon name="next" size={14} />
+              </button>
+            </h3>
+            <Rows moves={moves.slice(-16).reverse()} choose={history} />
+          </section>
+          <footer>
+            <span>
+              <i /> 本机推理
+            </span>
+            <a href="./licenses/NOTICE.txt" target="_blank" rel="noreferrer">
+              Miai Mahjong by nanomena ↗
+            </a>
+          </footer>
+        </aside>
+      </main>
+      {warning && <div className="warning">{warning}</div>}
+      {(page || reveal) && (
+        <div
+          className="shade"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && page) close();
+          }}
+        >
+          {page === 'history' ? (
+            <History all={all} current={record.id} initial={initial} onClose={close} />
+          ) : page ? (
+            <div className="dialog" role="dialog">
+              <h2>
+                {page === 'new' ? '新对局' : page === 'settings' ? '牌桌设置' : '统计说明'}
+                <button className="close plain" aria-label="关闭" onClick={close}>
+                  <Icon name="x" />
+                </button>
+              </h2>
+              {page === 'new' ? (
+                <>
+                  <label>对局长度</label>
+                  <div className="tabs">
+                    {[true, false].map((h) => (
+                      <button
+                        key={String(h)}
+                        className={draft.half === h ? 'sel' : ''}
+                        onClick={() => setDraft({ ...draft, half: h })}
+                      >
+                        {h ? '东南战 · 半庄' : '东风战'}
+                      </button>
+                    ))}
+                  </div>
+                  <label>Miai 打法 · 三家陪练和教练</label>
+                  <div className="tabs">
+                    {Object.entries(styles).map(([k, v]) => (
+                      <button
+                        key={k}
+                        className={k === draft.bot ? 'sel' : ''}
+                        onClick={() => setDraft({ ...draft, bot: k })}
+                      >
+                        {v}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="muted">天凤规则 · 赤宝牌 3 枚 · 可食断 · 随机座位</p>
+                  {record.moves.length > 0 && !record.finished && (
+                    <p>开始后将结束当前对局，已有决策保留在本地记录中。</p>
+                  )}
+                  <button className="gold full" onClick={() => newGame(draft)}>
+                    开始对局
+                  </button>
+                </>
+              ) : page === 'settings' ? (
+                <>
+                  <label>牌桌音量 · {cfg.volume}%</label>
+                  <div className="between">
+                    <button className="plain" onClick={mute}>
+                      <Icon name={cfg.volume ? 'sound' : 'mute'} />
+                    </button>
+                    <input
+                      aria-label="牌桌音量"
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={cfg.volume}
+                      onChange={(e) => update({ volume: +e.target.value })}
+                      onPointerUp={() => play('drop', prefs.current.volume)}
+                    />
+                    <button onClick={() => play('drop', cfg.volume)}>试听</button>
+                  </div>
+                  <label>陪练出牌速度</label>
+                  <div className="tabs">
+                    {[0, 450, 950].map((v, i) => (
+                      <button
+                        key={v}
+                        className={cfg.pace === v ? 'sel' : ''}
+                        onClick={() => update({ pace: v })}
+                      >
+                        {['快速', '标准', '慢速'][i]}
+                      </button>
+                    ))}
+                  </div>
+                  <p>空格或 Esc 可跳过鸣牌。对局与设置保存在当前浏览器。</p>
+                  <p className="muted">
+                    <a href="https://riichi.miai.moe/" target="_blank" rel="noreferrer">
+                      Miai Mahjong by nanomena
+                    </a>{' '}
+                    · 2612
+                    <br />
+                    <a href="./licenses/NOTICE.txt" target="_blank" rel="noreferrer">
+                      开源项目与授权说明 ↗
+                    </a>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p>
+                    一选率与前二率分别统计你的实选在 Miai 候选中排名第一、前两位的比例。选择率表示 Miai
+                    对某个动作的偏好，不等于和牌概率。
+                  </p>
+                  <p>
+                    实选动作的原始选择率低于 <b>1%</b> 计为恶手。恶手率 = 恶手次数 ÷
+                    有效决策数。显示时四舍五入，判定使用未舍入值。
+                  </p>
+                  <p>
+                    切牌、鸣牌、过、立直等可评分的决策都计入。手切与摸切分开计算，立直宣言与随后切牌分别判断。强制动作、被其他响应覆盖的选择和信息不全的决策不计分。
+                  </p>
+                  <a
+                    href="https://github.com/nanomena/miai-riichi-viewer/blob/main/riichi_runtime/game/review.py#L542"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    查看 Miai 判定依据 ↗
+                  </a>
+                </>
+              )}
+            </div>
+          ) : (
+            reveal && (
+              <End
+                r={reveal}
+                game={record}
+                history={() => history()}
+                next={() => {
+                  advance.current?.();
+                  advance.current = null;
+                  setReveal(null);
+                  if (record.finished) newGame(cfg);
+                }}
+              />
+            )
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+createRoot(document.getElementById('root')!).render(<App />);
