@@ -1,14 +1,26 @@
-import { useState } from 'react';
+import { Metrics } from './Home.tsx';
+import { placement, handList } from '../game/results.ts';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Decision, RecordData, stats, title, verdict, pct, styles } from '../game/review.ts';
 import { applyEvents, emptyTable } from '../game/table.ts';
-import { download } from '../game/history.ts';
+import type { AiClient } from '../ai/client.ts';
+import { reanalyze } from '../game/reanalyze.ts';
+import { download, Entry, combined, readGame, indexEntry } from '../game/history.ts';
 import { Icon } from './Icons.tsx';
 import { Board } from './Board.tsx';
 import { Tile } from './Tile.tsx';
 
 export const tone = (m: Decision) => (m.bad ? 'bad' : m.rank === 1 ? 'great' : m.rank === 2 ? 'good' : '');
-export function Stats({ list, info }: { list: Decision[]; info?: () => void }) {
-  const { n, first, two, bad } = stats(list);
+export function Stats({
+  list,
+  info,
+  total,
+}: {
+  list: Decision[];
+  info?: () => void;
+  total?: ReturnType<typeof stats>;
+}) {
+  const { n, first, two, bad } = total ?? stats(list);
   return (
     <section className="stats">
       <h3>
@@ -101,26 +113,84 @@ export function Rows({ moves, choose }: { moves: Decision[]; choose: (m: Decisio
     </div>
   );
 }
+function Recomputed({
+  engine,
+  item,
+  selected,
+}: {
+  engine: () => Promise<AiClient>;
+  item: RecordData;
+  selected: Decision;
+}) {
+  const [answer, setAnswer] = useState<Decision>();
+  const [err, setErr] = useState(false);
+  useEffect(() => {
+    const stop = new AbortController();
+    engine()
+      .then((ai) => reanalyze(ai, item, selected, stop.signal))
+      .then((value) => {
+        if (!stop.signal.aborted) setAnswer(value);
+      })
+      .catch(() => {
+        if (!stop.signal.aborted) setErr(true);
+      });
+    return () => stop.abort();
+  }, [item, selected]);
+  if (err)
+    return (
+      <section>
+        无法重新分析这一手。实选 {title(selected.move)} · {verdict(selected)}
+      </section>
+    );
+  if (!answer) return <section>正在用 Miai 重新分析这一手…</section>;
+  return <Advice m={answer} />;
+}
 export function History({
+  live,
+  engine,
   all,
   current,
   initial,
+  openId,
   onClose,
 }: {
-  all: RecordData[];
+  live?: RecordData;
+  engine: () => Promise<AiClient>;
+  all: Entry[];
   current: string;
   initial?: Decision;
+  openId?: string;
   onClose: () => void;
 }) {
-  const [item, setItem] = useState<RecordData | undefined>(
-    initial ? all.find((g) => g.id === current) : undefined,
-  );
+  const [item, setItem] = useState<RecordData>();
+  const [loading, setLoading] = useState('');
+  async function show(id: string) {
+    try {
+      setLoading('正在读取牌谱…');
+      const g = live && id === live.id ? structuredClone(live) : await readGame(id);
+      setItem(g);
+      setIdx(initial && initial === initialRef.current ? g.moves.findIndex((m) => m.at === initial.at) : -1);
+      initialRef.current = undefined;
+      setLoading('');
+    } catch {
+      setLoading('无法读取这场牌谱');
+    }
+  }
+  const initialRef = useRef<Decision | undefined>(initial);
+  useEffect(() => {
+    const id = initial ? current : openId;
+    if (id) void show(id);
+  }, []);
+  const [frame, setFrame] = useState(-1);
+  const hands = useMemo(() => (item ? handList(item) : []), [item]);
+  const hand = hands.find((h) => frame >= h.start && frame < h.end);
   const [only, setOnly] = useState(false);
   const [idx, setIdx] = useState(initial ? (item?.moves.findIndex((m) => m.at === initial.at) ?? -1) : -1);
   const moves = item?.moves ?? [],
     selected = moves[idx];
   const back = () => {
-    if (selected) setIdx(-1);
+    if (frame >= 0) setFrame(-1);
+    else if (selected) setIdx(-1);
     else if (item) {
       setItem(undefined);
       setOnly(false);
@@ -130,28 +200,34 @@ export function History({
   const step = (d: number) => setIdx(moves.indexOf(list[list.indexOf(selected) + d]));
   const position = list.indexOf(selected);
   return (
-    <div className={'dialog history ' + (selected ? 'expanded' : '')} role="dialog" aria-label="对局记录">
+    <div
+      className={'dialog history ' + (selected || frame >= 0 ? 'expanded' : '')}
+      role="dialog"
+      aria-label="对局记录"
+    >
       <h2>
         {item && (
           <button onClick={back} aria-label="返回记录">
             <Icon name="back" />
           </button>
         )}
-        {selected ? '决策回看' : item ? '对局详情' : '对局记录'}
+        {frame >= 0 ? '牌谱回放' : selected ? '决策回看' : item ? '对局详情' : '对局记录'}
         <button className="plain close" onClick={onClose} aria-label="关闭">
           <Icon name="x" />
         </button>
       </h2>
-      {!item ? (
+      {loading ? (
+        <p>{loading}</p>
+      ) : !item ? (
         <>
-          <Stats list={all.flatMap((g) => g.moves)} />
+          <Stats list={[]} total={combined(all)} />
           <p className="muted">本地共 {all.length} 场 · 含未完成对局，按有效决策次数合并统计</p>
           {all.length === 0 && <p className="empty">完成第一次选择后自动记录</p>}
           <div className="historyList">
             {all.map((g) => {
-              const v = stats(g.moves);
+              const v = g.decisions;
               return (
-                <button key={g.id} onClick={() => setItem(g)}>
+                <button key={g.id} onClick={() => show(g.id)}>
                   <div>
                     <b>
                       {g.half ? '东南战' : '东风战'} · {styles[g.bot]}
@@ -159,7 +235,7 @@ export function History({
                     <small>{new Date(g.date).toLocaleString('zh-CN', { hour12: false })}</small>
                   </div>
                   <div>
-                    {g.finished ? '已完赛' : g.id === current ? '进行中' : '未完赛'}
+                    {g.finished ? '第 ' + placement(g) + ' 位' : g.id === current ? '进行中' : '未完赛'}
                     <small>{g.scores[g.seat].toLocaleString()} 点</small>
                   </div>
                   <div className="end">
@@ -171,6 +247,65 @@ export function History({
             })}
           </div>
         </>
+      ) : frame >= 0 && hand ? (
+        <div className="look replayView">
+          <Board
+            s={applyEvents(emptyTable(item.seat), item.events.slice(hand.start, frame + 1))}
+            legal={[]}
+            act={() => {}}
+            review
+            half={item.half}
+            bot={styles[item.bot]}
+            replayLabel={hand.name + ' · 第 ' + (frame - hand.start + 1) + ' 步'}
+          />
+          <div>
+            <h3>
+              {hand.name}
+              <small>
+                {frame - hand.start + 1} / {hand.end - hand.start}
+              </small>
+            </h3>
+            <input
+              aria-label="回放进度"
+              type="range"
+              min={hand.start}
+              max={hand.end - 1}
+              value={frame}
+              onChange={(e) => setFrame(+e.target.value)}
+            />
+            <div className="between">
+              <button disabled={frame <= hand.start} onClick={() => setFrame(frame - 1)}>
+                上一步
+              </button>
+              <button disabled={frame >= hand.end - 1} onClick={() => setFrame(frame + 1)}>
+                下一步
+              </button>
+            </div>
+            <div className="roundList">
+              {hands.map((h) => (
+                <button
+                  key={h.start}
+                  className={h.start === hand.start ? 'focused' : ''}
+                  onClick={() => setFrame(h.start)}
+                >
+                  {h.name} · {h.result}
+                </button>
+              ))}
+            </div>
+            {item.moves.find((m) => m.at === frame + 1) && (
+              <button
+                className="full"
+                onClick={() => {
+                  setOnly(false);
+                  setIdx(item.moves.findIndex((m) => m.at === frame + 1));
+                  setFrame(-1);
+                }}
+              >
+                查看本步反馈
+              </button>
+            )}
+          </div>
+        </div>
       ) : selected ? (
         <div className="look">
           <Board
@@ -182,7 +317,11 @@ export function History({
             bot={styles[item.bot]}
           />
           <div>
-            <Advice m={selected} />
+            {selected.best?.length ? (
+              <Advice m={selected} />
+            ) : (
+              <Recomputed key={selected.at} engine={engine} selected={selected} item={item} />
+            )}
             <div className="between">
               <button disabled={position <= 0} onClick={() => step(-1)}>
                 <Icon name="prev" />
@@ -201,8 +340,10 @@ export function History({
       ) : (
         <>
           <Stats list={moves} />
+          <Metrics items={[indexEntry(item)]} />
           <div className="between">
             <span>
+              {item.finished ? '第 ' + placement(item) + ' 位 · ' : ''}
               {item.half ? '东南战' : '东风战'} · {styles[item.bot]} · {item.scores[item.seat]} 点
             </span>
             <button onClick={() => download(item)}>
@@ -210,6 +351,18 @@ export function History({
               导出 JSON
             </button>
           </div>
+          {hands.length > 0 && (
+            <details className="handPicker">
+              <summary>逐局回放 · {hands.length} 局</summary>
+              <div className="roundList">
+                {hands.map((h) => (
+                  <button key={h.start} onClick={() => setFrame(h.start)}>
+                    {h.name} · {h.result} · {h.shanten ?? '—'} 向听
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
           <div className="tabs">
             <button className={!only ? 'sel' : ''} onClick={() => setOnly(false)}>
               全部决策

@@ -55,3 +55,47 @@ export function play(kind: 'draw' | 'drop' | 'call' | 'reach' | 'win', volume: n
   src.connect(gain).connect(pan).connect(ctx.destination);
   src.start();
 }
+
+export const calls = { chi: '吃', pon: '碰', kan: '杠', reach: '立直', ron: '荣和', tsumo: '自摸' };
+export type Call = keyof typeof calls;
+const chimes: Record<Call, number[]> = {
+  chi: [659, 880],
+  pon: [494, 392],
+  kan: [330, 440, 554],
+  reach: [660, 988, 1320],
+  ron: [523, 659, 784, 1046],
+  tsumo: [659, 831, 988, 1318],
+};
+export function localVoice() {
+  return window.speechSynthesis
+    ?.getVoices()
+    .filter((v) => v.localService && /^zh[-_]/i.test(v.lang))
+    .sort((a, b) => Number(/CN/i.test(b.lang)) - Number(/CN/i.test(a.lang)))[0];
+}
+export function announce(action: Call, volume: number, speak: boolean, side = 0) {
+  if (!volume) return;
+  const voice = speak ? localVoice() : null;
+  if (voice) {
+    const u = new SpeechSynthesisUtterance(action === 'ron' ? '荣胡' : calls[action]);
+    u.voice = voice;
+    u.lang = voice.lang;
+    u.rate = 1.05;
+    u.volume = volume / 100;
+    u.pitch = [1.04, 0.93, 1.12, 0.84][side] ?? 1;
+    window.speechSynthesis.speak(u);
+  }
+  if (!audio || audio.state !== 'running') return;
+  const ctx = audio;
+  chimes[action].forEach((hz, j) => {
+    const at = ctx.currentTime + j * 0.075,
+      osc = ctx.createOscillator(),
+      gain = ctx.createGain();
+    osc.frequency.value = hz;
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(((voice ? 0.045 : 0.11) * volume) / 100, at + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.34);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(at);
+    osc.stop(at + 0.35);
+  });
+}

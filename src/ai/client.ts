@@ -36,6 +36,8 @@ class AiWorker {
   }
   terminate() {
     this.worker.terminate();
+    for (const p of this.pending.values()) p.fail(new Error('已结束推理'));
+    this.pending.clear();
   }
 }
 
@@ -45,6 +47,11 @@ export class AiClient {
   private owner = new Map<string, AiWorker>();
   backend = 'wasm';
 
+  dispose() {
+    this.workers.forEach((worker) => worker.terminate());
+    this.workers = [];
+    this.owner.clear();
+  }
   static defaultWorkers(): number {
     const cores = navigator.hardwareConcurrency || 2;
     const mem = (navigator as { deviceMemory?: number }).deviceMemory;

@@ -1345,3 +1345,462 @@ input {
     font-size: 12px;
   }
 }
+
+.lobby {
+  width: min(1180px, 94%);
+  margin: 26px auto 0;
+  padding-bottom: 25px;
+}
+.hero {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #83b5a24a;
+  border-radius: 21px;
+  background: linear-gradient(105deg, #103e39, #195d50 75%, #153f3b);
+  box-shadow: inset 0 0 56px #092b2c66;
+}
+.hero:after,
+.hero:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url(/pattern.svg);
+  background-size: 66px;
+  opacity: 0.19;
+  z-index: -1;
+  mask-image: linear-gradient(95deg, #0001, #000);
+}
+.hero:after {
+  inset: 10px;
+  border: 1px solid #ffe3a53b;
+  border-radius: 14px;
+  opacity: 1;
+  background: none;
+  mask: none;
+}
+.heroText {
+  padding: 34px 5%;
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+}
+.heroText > span {
+  letter-spacing: 0.12em;
+  color: #c1e1ce;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.heroText > span i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #80f6ba;
+  box-shadow: 0 0 12px #80f6ba;
+}
+.heroText h1 {
+  font:
+    700 38px/1.3 'Songti SC',
+    'STSong',
+    serif;
+  letter-spacing: 0.07em;
+  margin: 10px 0;
+  color: #fff2d6;
+}
+.heroText p {
+  margin: 0 0 23px;
+  color: #c3dcd4;
+}
+.heroText .buttons {
+  margin: 0;
+}
+.heroText .buttons button {
+  padding: 11px 23px;
+  margin: 0;
+}
+.heroText .buttons button:not(.gold) {
+  border-color: #fff3;
+  background: #082f3270;
+  color: #dbe9db;
+}
+.heroArt {
+  position: absolute;
+  width: 450px;
+  height: 260px;
+  top: 50%;
+  right: 4%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.sun {
+  position: absolute;
+  inset: 22px 117px;
+  border-radius: 50%;
+  background: linear-gradient(#f5d193, #d8a65c4d);
+  opacity: 0.86;
+  box-shadow:
+    0 0 0 9px #f8d59713,
+    0 0 0 10px #f8d5974f,
+    0 0 0 22px #f8d59708,
+    0 0 0 23px #f8d59744,
+    0 0 0 45px #f8d59708,
+    0 0 0 46px #f8d59726;
+}
+.fan {
+  position: absolute;
+  inset: 65px 0 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  filter: drop-shadow(4px 15px 13px #002f2cb0);
+}
+.fan .tile {
+  margin: 0 -7px;
+  box-shadow:
+    inset 0 -3px #dedac3,
+    0 5px #c5bda4,
+    0 9px #b18b52,
+    0 13px #8e6430,
+    0 6px 21px #1d29297a;
+}
+.fan .tile:nth-child(1) {
+  transform: rotate(-21deg) translateY(8px);
+}
+.fan .tile:nth-child(2) {
+  transform: rotate(-10deg) translateY(-7px);
+  z-index: 1;
+}
+.fan .tile:nth-child(3) {
+  transform: translateY(-18px);
+  z-index: 2;
+}
+.fan .tile:nth-child(4) {
+  transform: rotate(10deg) translateY(-7px);
+  z-index: 1;
+}
+.fan .tile:nth-child(5) {
+  transform: rotate(21deg) translateY(8px);
+}
+.scope {
+  margin: 23px 0 14px;
+}
+.scope h2 {
+  margin: 0;
+}
+.scope .tabs {
+  background: #1b292f;
+}
+.scope .tabs button {
+  padding: 5px 16px;
+  font-size: 13px;
+}
+.overall {
+  padding: 0 16px;
+}
+.metrics {
+  display: flex;
+  text-align: center;
+  justify-content: space-around;
+  padding: 20px 0;
+}
+.metrics > div {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.metrics > div + div {
+  border-left: 1px solid var(--line);
+}
+.metrics span {
+  color: #a6baba;
+  font-size: 13px;
+}
+.metrics strong {
+  font-size: 22px;
+  font-weight: 570;
+}
+.overall > .metrics:first-child strong {
+  font-size: 26px;
+  color: var(--gold);
+}
+.overall > .metrics:first-child > div:nth-child(4) strong,
+.metrics + .metrics > div:first-child strong {
+  color: var(--green);
+}
+.overall > .metrics:first-child > div:last-child strong,
+.metrics + .metrics > div:nth-child(2) strong {
+  color: #ff9c8c;
+}
+.metrics + .metrics {
+  border-top: 1px solid var(--line);
+}
+.homeRow {
+  display: grid;
+  grid-template-columns: 33% 1fr;
+  margin: 16px 0;
+  gap: 16px;
+}
+.ranking > div,
+.lastGames > button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.ranking > div {
+  margin-top: 18px;
+}
+.ranking b {
+  min-width: 41px;
+  text-align: right;
+}
+.ranking small {
+  min-width: 32px;
+  text-align: right;
+}
+.ranking .bar {
+  flex: 1;
+  margin: 0;
+  border-radius: 5px;
+}
+.ranking .bar i {
+  background: var(--gold);
+  height: 7px;
+  min-width: 0;
+}
+.ranking > div:nth-child(3) i {
+  background: #7fdcc2;
+}
+.ranking > div:nth-child(4) i {
+  background: #91aabf;
+}
+.ranking > div:nth-child(5) i {
+  background: #ea998e;
+}
+.lastGames > button {
+  background: none;
+  width: 100%;
+  padding: 11px 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  justify-content: start;
+}
+.lastGames > button:hover {
+  background: #fff1;
+}
+.lastGames b {
+  margin-left: auto;
+  font-weight: 500;
+}
+.lastGames button > small:last-of-type {
+  width: 94px;
+  text-align: right;
+}
+.lastGames h3 {
+  margin-bottom: 8px;
+}
+.noneYet {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--muted);
+  padding: 26px 0;
+  font-size: 13px;
+  text-align: center;
+}
+.noneYet b {
+  color: #c2d3d2;
+  font-weight: 500;
+  font-size: 15px;
+}
+.dialog .metrics strong {
+  font-size: 16px;
+}
+.dialog .metrics span,
+.dialog .metrics small {
+  font-size: 11px;
+}
+.dialog .metrics {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+.samples,
+.roundList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 10px 0;
+}
+.samples button,
+.roundList button {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.samples button {
+  flex: 1;
+}
+.handPicker {
+  margin: 16px 0;
+}
+.handPicker summary {
+  cursor: pointer;
+  color: var(--green);
+}
+.focused {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.replayView input {
+  width: 100%;
+  margin-top: 16px;
+}
+.replayView .roundList {
+  max-height: 40vh;
+  overflow: auto;
+}
+@media (max-width: 980px) {
+  .heroArt {
+    transform: translateY(-50%) scale(0.75);
+    right: -5%;
+  }
+  .homeRow {
+    grid-template-columns: 38% 1fr;
+  }
+  .lastGames > button > small:last-of-type {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .lobby {
+    margin: 12px auto;
+    width: 95%;
+  }
+  .heroArt {
+    transform: translateY(-50%) scale(0.58);
+    right: -12%;
+  }
+  .heroText h1 {
+    font-size: 29px;
+  }
+  .heroText p {
+    max-width: 210px;
+    font-size: 13px;
+  }
+  .heroText .buttons button {
+    padding: 8px 12px;
+  }
+  .overall {
+    padding: 0 5px;
+  }
+  .overall .metrics:first-child {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px 0;
+  }
+  .overall .metrics > div:nth-child(4) {
+    border: 0;
+  }
+  .overall > .metrics:first-child strong,
+  .metrics strong {
+    font-size: 18px;
+  }
+  .metrics {
+    padding: 14px 0;
+  }
+  .metrics span,
+  .metrics small {
+    font-size: 11px;
+  }
+  .metrics > div {
+    gap: 2px;
+  }
+  .homeRow {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .lastGames {
+    grid-row: 1;
+  }
+  .lobby footer {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .scope {
+    margin: 15px 0 10px;
+  }
+  .scope .tabs button {
+    padding: 5px 9px;
+  }
+  .scope h2 {
+    font-size: 17px;
+  }
+  .lastGames > button {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .lastGames > button > small {
+    font-size: 10px;
+  }
+}
+@media (max-width: 660px) {
+  header nav .active {
+    display: none;
+  }
+  .heroArt {
+    right: -150px;
+    top: 39%;
+    transform: translateY(-50%) scale(0.39);
+  }
+  .heroText {
+    padding: 24px 6%;
+  }
+  .heroText p {
+    max-width: 185px;
+  }
+  .endview button {
+    padding: 8px 10px;
+  }
+  .endview .between {
+    gap: 5px;
+  }
+  .endview h2 {
+    font-size: 17px;
+  }
+  header nav {
+    gap: 1px;
+  }
+  header nav button {
+    padding: 4px;
+  }
+  .lastGames > button > svg {
+    display: none;
+  }
+  .dialog .metrics span {
+    font-size: 10px;
+  }
+}
+@media (max-width: 410px) {
+  .heroArt {
+    right: -158px;
+    transform: translateY(-50%) scale(0.31);
+  }
+  .brand strong {
+    display: none;
+  }
+  .heroText p {
+    max-width: 165px;
+  }
+  .heroText h1 {
+    font-size: 24px;
+  }
+}
+.noneYet b {
+  margin: 0;
+}
+@media (min-width: 750px) {
+  .heroArt {
+    margin-top: -8px;
+  }
+}

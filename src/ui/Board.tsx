@@ -11,6 +11,7 @@ export function Board({
   legal,
   act,
   review = false,
+  replayLabel,
   half,
   bot,
   noCall,
@@ -20,6 +21,7 @@ export function Board({
   legal: Action[];
   act: (n: number) => void;
   review?: boolean;
+  replayLabel?: string;
   half: boolean;
   bot: string;
   noCall?: boolean;
@@ -194,7 +196,7 @@ export function Board({
       {review && (
         <div className="commands">
           <div className="status">
-            <Icon name="eye" size={15} /> 决策前的牌桌
+            <Icon name="eye" size={15} /> {replayLabel ?? '决策前的牌桌'}
           </div>
         </div>
       )}

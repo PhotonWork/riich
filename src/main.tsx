@@ -4,18 +4,28 @@ import { AiClient } from './ai/client.ts';
 import { Driver, Action, Reveal, Settings } from './game/driver.ts';
 import { applyEvents, emptyTable } from './game/table.ts';
 import { Decision, judge, Option, options, RecordData, rounds, styles } from './game/review.ts';
-import { games, save } from './game/history.ts';
-import { unlock, play } from './sound.ts';
+import { games, save, indexEntry, Entry } from './game/history.ts';
+import { Home } from './ui/Home.tsx';
+import { unlock, play, announce, calls, Call, localVoice } from './sound.ts';
 import { Board } from './ui/Board.tsx';
 import { Stats, Advice, Rows, History } from './ui/Review.tsx';
 import { End } from './ui/End.tsx';
 import { Icon, Logo } from './ui/Icons.tsx';
 import './style.css';
 
-const ai = new AiClient();
+let ai = new AiClient();
+let boot: Promise<string> | undefined;
+function load(progress?: (a: number, b: number | null) => void) {
+  return (boot ??= ai.init(
+    import.meta.env.BASE_URL,
+    progress,
+    'wasm',
+    progress ? AiClient.defaultWorkers() : 1,
+  ));
+}
 type Page = 'history' | 'new' | 'settings' | 'info' | null;
 const configKey = 'riich.settings.v1';
-const defaults: Settings = { half: true, bot: 'B', volume: 55, pace: 450, noCall: false };
+const defaults: Settings = { half: true, bot: 'B', volume: 55, voice: true, pace: 450, noCall: false };
 function settings(): Settings {
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(configKey) ?? '{}') };
@@ -40,6 +50,10 @@ function fresh(cfg: Settings): RecordData {
 const canSkip = (l: Action[]) =>
   l.some((a) => a.type === 'none') && l.every((a) => ['chi', 'pon', 'daiminkan', 'none'].includes(a.type));
 function App() {
+  const [home, setHome] = useState(true);
+  const [started, setStarted] = useState(false);
+  const [openId, setOpenId] = useState<string>();
+  const [speech, setSpeech] = useState(false);
   const [cfg, setCfg] = useState(settings);
   const prefs = useRef(cfg);
   const [record, setRecord] = useState(() => fresh(cfg));
@@ -52,15 +66,30 @@ function App() {
   const [error, setError] = useState(''),
     [warning, setWarning] = useState('');
   const [page, setPage] = useState<Page>(null);
-  const [all, setAll] = useState<RecordData[]>([]);
+  const [all, setAll] = useState<Entry[]>([]);
   const [initial, setInitial] = useState<Decision>();
   const [draft, setDraft] = useState(cfg);
   const choose = useRef<((i: number) => void) | null>(null),
     advance = useRef<(() => void) | null>(null);
 
+  useEffect(() => {
+    if (!started && home && page !== 'history' && boot) {
+      const old = ai;
+      void boot.then(
+        () => old.dispose(),
+        () => old.dispose(),
+      );
+      ai = new AiClient();
+      boot = undefined;
+      setReady(false);
+      setProgress(0);
+    }
+  }, [home, page, started]);
+
   const lastVolume = useRef(cfg.volume || 55);
   const update = (p: Partial<Settings>) => {
     Object.assign(prefs.current, p);
+    if (p.volume === 0 || p.voice === false) window.speechSynthesis?.cancel();
     const v = { ...prefs.current };
     setCfg(v);
     try {
@@ -78,7 +107,12 @@ function App() {
     done(i);
   };
   const newGame = (p: Settings) => {
+    load((a, b) => setProgress(Math.floor((100 * a) / (b || 51487700))))
+      .then(() => setReady(true))
+      .catch((e) => setError(String(e)));
     update(p);
+    setHome(false);
+    setStarted(true);
     const item = fresh(p);
     setRecord(item);
     setTable(emptyTable(item.seat));
@@ -88,30 +122,61 @@ function App() {
     setReveal(null);
     setError('');
   };
-  const history = async (m?: Decision) => {
+  const goHome = () => {
+    setPage(null);
+    if (record.finished) {
+      setReveal(null);
+      setStarted(false);
+      setRecord(fresh(cfg));
+      setMoves([]);
+    }
+    setHome(true);
+  };
+  useEffect(() => {
+    if (!home) return;
+    let valid = true;
+    games()
+      .then((list) => {
+        if (valid) {
+          const live = record.moves.length || record.finished ? [indexEntry({ ...record, moves })] : [];
+          setAll(live.length ? [...live, ...list.filter((g) => g.id !== record.id)] : list);
+        }
+      })
+      .catch(() => setWarning('无法读取本地历史'));
+    return () => {
+      valid = false;
+    };
+  }, [home, record, moves]);
+  const history = async (m?: Decision, id?: string) => {
+    setOpenId(id);
     setInitial(m);
     const list = await games().catch(() => {
       setWarning('无法读取本地历史');
       return [];
     });
-    const live = record.moves.length || record.finished ? [structuredClone({ ...record, moves })] : [];
+    const live = record.moves.length || record.finished ? [indexEntry({ ...record, moves })] : [];
     setAll([...live, ...list.filter((r) => r.id !== record.id)]);
     setPage('history');
   };
   useEffect(() => {
-    const start = () => unlock();
+    const checkVoice = () => setSpeech(Boolean(localVoice()));
+    checkVoice();
+    window.speechSynthesis?.addEventListener('voiceschanged', checkVoice);
+    const start = () => {
+      unlock();
+      checkVoice();
+    };
     window.addEventListener('pointerdown', start);
     window.addEventListener('keydown', start);
-    ai.init(import.meta.env.BASE_URL, (a, b) => setProgress(Math.floor((100 * a) / (b || 51487700))))
-      .then(() => setReady(true))
-      .catch((e) => setError(String(e)));
+
     return () => {
+      window.speechSynthesis?.removeEventListener('voiceschanged', checkVoice);
       window.removeEventListener('pointerdown', start);
       window.removeEventListener('keydown', start);
     };
   }, []);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !started) return;
     let table = emptyTable(record.seat),
       pending: Option[] | undefined;
     const persist = () => {
@@ -145,6 +210,21 @@ function App() {
                     ? 'call'
                     : null;
           if (k) play(k, prefs.current.volume, side);
+          const call: Call | undefined =
+            e.type === 'hora'
+              ? e.actor === e.target || e.target == null
+                ? 'tsumo'
+                : 'ron'
+              : e.type === 'reach'
+                ? 'reach'
+                : e.type === 'chi'
+                  ? 'chi'
+                  : e.type === 'pon'
+                    ? 'pon'
+                    : ['ankan', 'kakan', 'daiminkan'].includes(e.type)
+                      ? 'kan'
+                      : undefined;
+          if (call) announce(call, prefs.current.volume, prefs.current.voice, side);
         }
         if (ev.some((e) => e.type === 'dahai' && e.actor === record.seat)) persist();
       },
@@ -186,7 +266,7 @@ function App() {
         if (!final) {
           persist();
         }
-        if (r.wins.length) play('win', prefs.current.volume);
+
         setMoves([...record.moves]);
         setReveal(r);
         return new Promise((res) => {
@@ -213,9 +293,10 @@ function App() {
       advance.current?.();
       advance.current = null;
     };
-  }, [record, ready]);
+  }, [record, ready, started]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (home && !page) return;
       if (e.key === 'Escape' && page) {
         setPage(null);
         return;
@@ -256,10 +337,15 @@ function App() {
           <span>立直麻将训练场</span>
         </div>
         <nav>
-          <button onClick={close} className={page !== 'history' ? 'active' : ''}>
+          <button onClick={goHome} className={home && page !== 'history' ? 'active' : ''}>
             <Icon name="table" />
-            练习桌
+            主页
           </button>
+          {started && (
+            <button onClick={() => setHome(false)} className={!home && page !== 'history' ? 'active' : ''}>
+              练习桌
+            </button>
+          )}
           <button onClick={() => history()} className={page === 'history' ? 'active' : ''}>
             <Icon name="history" />
             对局记录
@@ -283,63 +369,73 @@ function App() {
           </button>
         </div>
       </header>
-      <main>
-        <div className="desk">
-          <Board
-            s={s}
-            legal={legal}
-            act={act}
-            half={cfg.half}
-            bot={styles[cfg.bot]}
-            noCall={cfg.noCall}
-            toggle={skip}
-          />
-          {(!ready || !!error) && (
-            <div className="cover">
-              {error ? (
-                <>
-                  <p>
-                    牌桌启动遇到问题
-                    <br />
-                    {error}
-                  </p>
-                  <button onClick={() => location.reload()}>重新加载</button>
-                </>
-              ) : (
-                <>
-                  <Logo />
-                  <b>正在准备牌桌 · {progress}%</b>
-                  <progress max={100} value={progress} />
-                </>
-              )}
-            </div>
-          )}
-        </div>
-        <aside>
-          <Advice m={last} />
-          <Stats list={moves} info={() => setPage('info')} />
-          <section className="recent">
-            <h3>
-              <Icon name="list" />
-              最近决策
-              <button className="plain more" onClick={() => history()}>
-                记录 <Icon name="next" size={14} />
-              </button>
-            </h3>
-            <Rows moves={moves.slice(-16).reverse()} choose={history} />
-          </section>
-          <footer>
-            <span>
-              <i /> 本机推理
-            </span>
-            <a href="./licenses/NOTICE.txt" target="_blank" rel="noreferrer">
-              Miai Mahjong by nanomena ↗
-            </a>
-          </footer>
-        </aside>
-      </main>
+      {home ? (
+        <Home
+          all={all}
+          start={openNew}
+          history={(id) => history(undefined, id)}
+          resume={started ? () => setHome(false) : undefined}
+          info={() => setPage('info')}
+        />
+      ) : (
+        <main>
+          <div className="desk">
+            <Board
+              s={s}
+              legal={legal}
+              act={act}
+              half={cfg.half}
+              bot={styles[cfg.bot]}
+              noCall={cfg.noCall}
+              toggle={skip}
+            />
+            {(!ready || !!error) && (
+              <div className="cover">
+                {error ? (
+                  <>
+                    <p>
+                      牌桌启动遇到问题
+                      <br />
+                      {error}
+                    </p>
+                    <button onClick={() => location.reload()}>重新加载</button>
+                  </>
+                ) : (
+                  <>
+                    <Logo />
+                    <b>正在准备牌桌 · {progress}%</b>
+                    <progress max={100} value={progress} />
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+          <aside>
+            <Advice m={last} />
+            <Stats list={moves} info={() => setPage('info')} />
+            <section className="recent">
+              <h3>
+                <Icon name="list" />
+                最近决策
+                <button className="plain more" onClick={() => history()}>
+                  记录 <Icon name="next" size={14} />
+                </button>
+              </h3>
+              <Rows moves={moves.slice(-16).reverse()} choose={history} />
+            </section>
+            <footer>
+              <span>
+                <i /> 本机推理
+              </span>
+              <a href="./licenses/NOTICE.txt" target="_blank" rel="noreferrer">
+                Miai Mahjong by nanomena ↗
+              </a>
+            </footer>
+          </aside>
+        </main>
+      )}
       {warning && <div className="warning">{warning}</div>}
-      {(page || reveal) && (
+      {(page || (!home && reveal)) && (
         <div
           className="shade"
           onClick={(e) => {
@@ -347,7 +443,18 @@ function App() {
           }}
         >
           {page === 'history' ? (
-            <History all={all} current={record.id} initial={initial} onClose={close} />
+            <History
+              live={started ? record : undefined}
+              engine={async () => {
+                await load();
+                return ai;
+              }}
+              all={all}
+              current={started ? record.id : ''}
+              openId={openId}
+              initial={initial}
+              onClose={close}
+            />
           ) : page ? (
             <div className="dialog" role="dialog">
               <h2>
@@ -408,6 +515,36 @@ function App() {
                     />
                     <button onClick={() => play('drop', cfg.volume)}>试听</button>
                   </div>
+                  <label>中文报声</label>
+                  <div className="tabs">
+                    {[true, false].map((on) => (
+                      <button
+                        key={String(on)}
+                        className={cfg.voice === on ? 'sel' : ''}
+                        onClick={() => update({ voice: on })}
+                      >
+                        {on ? '语音和音效' : '仅音效'}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="samples">
+                    {(Object.keys(calls) as Call[]).map((k) => (
+                      <button
+                        key={k}
+                        onClick={() => {
+                          window.speechSynthesis?.cancel();
+                          announce(k, cfg.volume, cfg.voice);
+                        }}
+                      >
+                        {calls[k]}
+                      </button>
+                    ))}
+                  </div>
+                  <small>
+                    {speech
+                      ? '点击动作试听，所有座位使用本机中文语音。'
+                      : '浏览器未提供本机中文语音，使用不同的提示音。'}
+                  </small>
                   <label>陪练出牌速度</label>
                   <div className="tabs">
                     {[0, 450, 950].map((v, i) => (
@@ -435,6 +572,10 @@ function App() {
               ) : (
                 <>
                   <p>
+                    顺位按已完赛场次计算。和了、放铳、立直和副露按已结束的小局统计，同一局多次副露或一炮多响只记一次。立直以宣言成立为准，暗杠不算副露。向听取每局起手
+                    13 张的标准形、七对子和国士无双最小值。
+                  </p>
+                  <p>
                     一选率与前二率分别统计你的实选在 Miai 候选中排名第一、前两位的比例。选择率表示 Miai
                     对某个动作的偏好，不等于和牌概率。
                   </p>
@@ -460,7 +601,8 @@ function App() {
               <End
                 r={reveal}
                 game={record}
-                history={() => history()}
+                home={goHome}
+                history={() => history(undefined, record.id)}
                 next={() => {
                   advance.current?.();
                   advance.current = null;

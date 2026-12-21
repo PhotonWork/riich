@@ -27,6 +27,7 @@ export interface Settings {
   pace: number;
   volume: number;
   noCall: boolean;
+  voice: boolean;
 }
 export type GameOptions = { seed: number; human: number; settings: Settings };
 let engineReady: Promise<unknown> | null = null;
