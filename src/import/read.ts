@@ -11,7 +11,9 @@ function jsonReplay(d: any): Replay {
     const start = events.find((e) => e.type === 'start_game');
     return {
       events,
-      names: (start?.names ?? d.names ?? defaults) as string[],
+      names: (start?.names ??
+        d.names ??
+        defaults.map((label, i) => (i === d.seat && d.player ? d.player : label))) as string[],
       half: d.half ?? events.some((e) => e.bakaze === 'S'),
       source: 'MJAI',
       scores: d.scores,

@@ -8,16 +8,28 @@ from urllib.error import URLError
 from urllib.request import Request
 from urllib.request import urlopen
 import webbrowser
+import player_api
 
 ROOT = Path(__file__).resolve().parent / "dist"
 URL = "http://127.0.0.1:5180/"
 
 
 class Handler(SimpleHTTPRequestHandler):
-    extensions_map = dict(SimpleHTTPRequestHandler.extensions_map,
-                          **{".mjs": "text/javascript", ".wasm": "application/wasm"})
+    # Windows file associations may otherwise serve modules as plain text.
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm",
+        ".css": "text/css", ".svg": "image/svg+xml", ".wav": "audio/wav",
+        ".json": "application/json", ".safetensors": "application/octet-stream",
+    }
+
+    def do_POST(self):
+        player_api.handle(self)
 
     def do_GET(self):
+        if self.path.split("?")[0] == "/player":
+            self.path = "/index.html"
+            return super().do_GET()
         # No arbitrary proxy targets. Only the public Tenhou log identifier is sent.
         match = re.fullmatch(r"/api/tenhou/([0-9]{10}gm-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{8})",self.path,re.I)
         if not match:
@@ -54,6 +66,8 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def main():
+    if not player_api.MODEL.is_file() or player_api.MODEL.stat().st_size != 51487700:
+        sys.exit("找不到完整的 Miai 模型，请先将整个 ZIP 解压，再启动。")
     if not (ROOT / "index.html").exists():
         sys.exit("找不到 dist，请在项目目录运行 pnpm build。")
     try:

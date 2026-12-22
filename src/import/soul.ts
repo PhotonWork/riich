@@ -3,7 +3,7 @@ import { defaults, seats, type Replay } from './tenhou.ts';
 type Bytes = Uint8Array;
 const decoder = new TextDecoder();
 // Minimal reader for exported Mahjong Soul GameDetailRecords. Unknown fields are skipped.
-function message(buf: Bytes) {
+export function message(buf: Bytes) {
   const fields = new Map<number, (number | Bytes)[]>();
   let i = 0;
   function number() {
@@ -107,7 +107,7 @@ export function soulAction(buf: Bytes) {
           scores: m.nums(5),
           hules: m.bytes(1).map((b) => {
             const h = message(b);
-            return { seat: h.num(4), zimo: h.num(5) };
+            return { seat: h.num(4), zimo: h.num(5), li_doras: h.strings(9) };
           }),
         },
       };
@@ -229,6 +229,9 @@ export function soul(records: Raw[], names = defaults): Replay {
       d.hules.forEach((h: Raw, i: number) =>
         events.push({
           type: 'hora',
+          ...((h.li_doras ?? h.liDoras)?.length
+            ? { ura_markers: (h.li_doras ?? h.liDoras).map(normalize) }
+            : {}),
           actor: h.seat ?? 0,
           target: h.zimo ? (h.seat ?? 0) : last,
           deltas: i ? [0, 0, 0, 0] : (d.delta_scores ?? d.deltaScores),

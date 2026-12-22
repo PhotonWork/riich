@@ -31,3 +31,21 @@ This app bundles the following. Each keeps its own license (files in this folder
 
 Request from the Miai author: do not use Miai for real-time assistance in
 online games against humans.
+
+6. Japanese action calls — original short Japanese phrases synthesized using
+   hexgrad/Kokoro-82M v1.0 (Apache-2.0), ONNX edition by onnx-community.
+   https://huggingface.co/hexgrad/Kokoro-82M
+   https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+   Voice mixes use jf_alpha, jf_tebukuro, jf_nezumi, jf_gongitsune and jm_kumo.
+   Only generated audio is included. No voice model or character assets are bundled.
+
+7. Local player query on Apple Silicon — Mikiri CLI and mikiri.json, compiled
+   from https://github.com/nanomena/mikiri (MIT, see Mikiri-MIT.txt).
+
+8. Windows x64 portable distribution only:
+   - CPython 3.14.11, https://www.python.org/ (runtime/LICENSE.txt).
+     python314._pth includes the application directory for module imports.
+   - Mikiri v2612 for Windows, https://github.com/nanomena/mikiri (native/LICENSE).
+   - Node.js v24.24.0, https://nodejs.org/ (runtime/NODE-LICENSE.txt).
+   - Playwright Core 1.62.1, https://github.com/microsoft/playwright
+     (Apache-2.0, node_modules/playwright-core/LICENSE, NOTICE and ThirdPartyNotices.txt).

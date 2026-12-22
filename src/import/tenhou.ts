@@ -99,7 +99,13 @@ export function tenhouXml(text: string): Replay {
         deltas = seats.map((i) => 100 * sc[2 * i + 1]);
       events.push(
         tag === 'AGARI'
-          ? { type: 'hora', actor: who, target: +attr('fromWho'), deltas }
+          ? {
+              type: 'hora',
+              actor: who,
+              target: +attr('fromWho'),
+              deltas,
+              ...(attr('doraHaiUra') ? { ura_markers: nums('doraHaiUra').map(pai) } : {}),
+            }
           : { type: 'ryukyoku', deltas },
       );
       if (attr('owari')) scores = seats.map((i) => nums('owari')[i * 2] * 100);
@@ -117,7 +123,7 @@ function meld(m: string) {
   return { letter, pos, tiles, source: pos === 0 ? 3 : pos === 1 ? 2 : 1 };
 }
 function roundEvents(row: Row): E[] {
-  const [[r, honba, kyotaku], scores, indicators] = row;
+  const [[r, honba, kyotaku], scores, indicators, hidden] = row;
   const oya = r % 4;
   const tehais = seats.map((s) => (row[4 + 3 * s] as number[]).map(code));
   const takes = seats.map((s) => (row[5 + 3 * s] as Take[]).slice());
@@ -212,7 +218,14 @@ function roundEvents(row: Row): E[] {
   if (win) {
     for (let i = 1; i + 1 < results.length; i += 2) {
       const info = results[i + 1] as number[];
-      events.push({ type: 'hora', actor: info[0], target: info[1], deltas: results[i] });
+      const riichi = events.some((e) => e.type === 'reach_accepted' && e.actor === info[0]);
+      events.push({
+        type: 'hora',
+        actor: info[0],
+        target: info[1],
+        deltas: results[i],
+        ...(riichi && hidden?.length ? { ura_markers: hidden.map(code) } : {}),
+      });
     }
   } else events.push({ type: 'ryukyoku', deltas: results?.[1] ?? [0, 0, 0, 0] });
   return events;

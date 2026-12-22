@@ -3,6 +3,9 @@ import { summary, placement } from '../game/results.ts';
 import { Entry, combined } from '../game/history.ts';
 import { styles, pct } from '../game/review.ts';
 import { Icon } from './Icons.tsx';
+import { TrainingGoal } from './TrainingGoal.tsx';
+import { Trend } from './Trend.tsx';
+import { loadGoal } from '../game/goal.ts';
 import { Tile } from './Tile.tsx';
 
 export function Metrics({ items }: { items: Entry[] }) {
@@ -37,6 +40,7 @@ export function Home({
   resume?: () => void;
   info: () => void;
 }) {
+  const [goal, setGoal] = useState(loadGoal);
   const [mode, setMode] = useState(0);
   const [source, filter] = useState('all');
   const items = useMemo(
@@ -105,6 +109,7 @@ export function Home({
           ))}
         </div>
       </div>
+      <TrainingGoal totals={v} goal={goal} setGoal={setGoal} />
       <section className="overall">
         <div className="metrics">
           {['完赛场数', '累计小局', '平均顺位', '一选率', '前二率', '恶手率'].map((name, i) => (
@@ -125,6 +130,7 @@ export function Home({
         </div>
         <Metrics items={items} />
       </section>
+      <Trend items={items} goal={goal} history={history} />
       <div className="homeRow">
         <section className="ranking">
           <h3>
@@ -146,6 +152,9 @@ export function Home({
           <h3>
             <Icon name="list" />
             最近对局
+            <a href="/player" target="_blank" rel="noreferrer" style={{ fontSize: 13 }}>
+              玩家查询 ↗
+            </a>
             <button className="plain more" onClick={() => history()}>
               全部牌谱 <Icon name="next" size={14} />
             </button>

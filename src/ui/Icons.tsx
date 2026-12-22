@@ -1,4 +1,6 @@
 const paths = {
+  trend: 'M3 4v16h18 M6 14l5-6 4 4 6-7',
+  target: 'M20.8 10a9 9 0 1 1-6.8-6.8M16.96 11.4a5 5 0 1 1-4.36-4.36M12 12l6-6m-1 1V4l3-3v3h3l-3 3z',
   table: 'M3 4h18v16H3z M8 9h8v6H8z M3 4l5 5m13-5-5 5M3 20l5-5m13 5-5-5',
   history: 'M3 11a9 9 0 1 1 2 7 M3 4v7h6 M12 7v5l4 2',
   sound: 'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14',

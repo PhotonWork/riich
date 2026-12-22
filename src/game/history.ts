@@ -17,6 +17,7 @@ export function indexEntry(game: RecordData) {
   return {
     id,
     source: game.source,
+    model: game.model,
     player: game.player,
     seat,
     date,

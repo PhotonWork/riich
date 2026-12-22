@@ -66,36 +66,91 @@ const chimes: Record<Call, number[]> = {
   ron: [523, 659, 784, 1046],
   tsumo: [659, 831, 988, 1318],
 };
-export function localVoice() {
-  return window.speechSynthesis
-    ?.getVoices()
-    .filter((v) => v.localService && /^zh[-_]/i.test(v.lang))
-    .sort((a, b) => Number(/CN/i.test(b.lang)) - Number(/CN/i.test(a.lang)))[0];
-}
-export function announce(action: Call, volume: number, speak: boolean, side = 0) {
-  if (!volume) return;
-  const voice = speak ? localVoice() : null;
-  if (voice) {
-    const u = new SpeechSynthesisUtterance(action === 'ron' ? '荣胡' : calls[action]);
-    u.voice = voice;
-    u.lang = voice.lang;
-    u.rate = 1.05;
-    u.volume = volume / 100;
-    u.pitch = [1.04, 0.93, 1.12, 0.84][side] ?? 1;
-    window.speechSynthesis.speak(u);
+
+// Each local WAV contains the six calls in one-second slots, in this exact order.
+// The files are synthesized once at build time. Gameplay does not require a TTS runtime.
+export const japanese = {
+  chi: 'チー',
+  pon: 'ポン',
+  kan: 'カン',
+  reach: 'リーチ',
+  ron: 'ロン',
+  tsumo: 'ツモ',
+} satisfies Record<Call, string>;
+const slot: Record<Call, number> = { chi: 0, pon: 1, kan: 2, reach: 3, ron: 4, tsumo: 5 };
+const voices = ['sora', 'ren', 'yuki', 'rin'];
+export const voiceNames = ['空', '莲', '雪', '凛'];
+const streams = new Map<string, Promise<AudioBuffer>>();
+const speaking = new Set<AudioBufferSourceNode>();
+let generation = 0;
+
+function sample(ctx: AudioContext, seat: number) {
+  const name = voices[seat] ?? voices[0];
+  let stream = streams.get(name);
+  if (!stream) {
+    stream = fetch(import.meta.env.BASE_URL + 'voice/ja/' + name + '.wav')
+      .then((response) => {
+        if (!response.ok) throw Error('找不到日语语音文件');
+        return response.arrayBuffer();
+      })
+      .then((data) => ctx.decodeAudioData(data))
+      .catch((e) => {
+        streams.delete(name);
+        throw e;
+      });
+    streams.set(name, stream);
   }
-  if (!audio || audio.state !== 'running') return;
+  return stream;
+}
+export function prepareVoices() {
+  unlock();
   const ctx = audio;
+  if (ctx) void Promise.allSettled(voices.map((_, i) => sample(ctx, i)));
+}
+export function stopVoices() {
+  generation++;
+  for (const node of speaking) node.stop();
+  speaking.clear();
+}
+function chime(ctx: AudioContext, action: Call, volume: number) {
   chimes[action].forEach((hz, j) => {
     const at = ctx.currentTime + j * 0.075,
       osc = ctx.createOscillator(),
       gain = ctx.createGain();
     osc.frequency.value = hz;
     gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(((voice ? 0.045 : 0.11) * volume) / 100, at + 0.005);
+    gain.gain.linearRampToValueAtTime((0.11 * volume) / 100, at + 0.005);
     gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.34);
     osc.connect(gain).connect(ctx.destination);
     osc.start(at);
     osc.stop(at + 0.35);
   });
+}
+export function announce(action: Call, volume: number, speak: boolean, side = 0) {
+  if (!volume || !audio) return;
+  const ctx = audio,
+    token = generation;
+  if (!speak) {
+    chime(ctx, action, volume);
+    return;
+  }
+  void sample(ctx, side)
+    .then((buffer) => {
+      if (token !== generation) return;
+      const node = ctx.createBufferSource(),
+        gain = ctx.createGain(),
+        pan = ctx.createStereoPanner();
+      node.buffer = buffer;
+      pan.pan.value = [0, 0.38, 0, -0.38][side] ?? 0;
+      gain.gain.value = volume / 100;
+      node.connect(gain).connect(pan).connect(ctx.destination);
+      speaking.add(node);
+      node.onended = () => speaking.delete(node);
+      // Keep simultaneous ron calls audible without queuing unrelated table actions.
+      const stagger = action === 'ron' ? 0.16 * (speaking.size - 1) : 0;
+      node.start(ctx.currentTime + stagger, slot[action], 0.88);
+    })
+    .catch(() => {
+      if (token === generation) chime(ctx, action, volume);
+    });
 }

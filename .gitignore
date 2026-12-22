@@ -9,3 +9,10 @@ dist/*
 .env.*
 __pycache__/
 .vscode/
+
+# Local reports, third-party distributions and build products
+/本地数据/
+/FEASIBILITY.md
+/release/
+/.build-cache/
+/runtime/

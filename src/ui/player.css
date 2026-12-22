@@ -1,0 +1,193 @@
+.pqPage {
+  width: min(610px, 94vw);
+  margin: clamp(15px, 5vh, 60px) auto 45px;
+}
+.pqTop,
+.pqLine,
+.pqBetween,
+.pqList > div,
+.pqNames,
+.pqResults,
+.pqFiles,
+.pqTop a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pqTop,
+.pqBetween,
+.pqList > div,
+.pqFiles {
+  justify-content: space-between;
+}
+.pqTop {
+  margin: 0 2px 20px;
+}
+.pqTop a {
+  color: #b5ccc7;
+}
+.pqCard {
+  background: linear-gradient(148deg, #1b3537, #17262d 53%);
+  border: 1px solid #8fc7bc2e;
+  padding: clamp(17px, 4vw, 32px);
+  border-radius: 20px;
+  box-shadow: 0 12px 42px #020b0d35;
+}
+.pqCard h1 {
+  font-size: 26px;
+  letter-spacing: 0.06em;
+  margin: 0;
+}
+.pqCard p {
+  font-size: 13px;
+  color: #a8bfbc;
+  margin: 6px 0 24px;
+}
+.pqLine {
+  margin: 8px 0;
+}
+.pqLine input {
+  background: #0d1d22;
+  border: 1px solid #87bfb642;
+  color: white;
+  border-radius: 9px;
+  flex: 1;
+  min-width: 0;
+  padding: 11px 14px;
+}
+.pqLine input:focus {
+  outline: 1px solid var(--green);
+}
+.pqBetween {
+  margin: 18px 0 15px;
+}
+.pqCard .tabs button {
+  padding: 5px 16px;
+}
+.pqList {
+  max-height: 198px;
+  overflow: auto;
+  padding: 3px 10px;
+  background: #122126;
+  border-radius: 10px;
+}
+.pqList button {
+  background: none;
+  font-size: 14px;
+  padding: 9px 0;
+  color: var(--gold);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pqList button small {
+  white-space: nowrap;
+}
+.pqList a {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.pqList > div + div {
+  border-top: 1px solid var(--line);
+}
+.pqNames,
+.pqFiles {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pqNames {
+  margin-top: 10px;
+}
+.pqNames button {
+  padding: 4px 9px;
+  font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pqFiles {
+  border: 1px dashed #86cfbc64;
+  border-radius: 9px;
+  padding: 8px 10px;
+  background: #12323077;
+}
+.pqFiles button.plain {
+  color: var(--green);
+}
+.pqCard .full {
+  margin-top: 16px;
+  padding: 12px;
+}
+.pqResults {
+  margin-top: 22px;
+  padding: 18px 4px;
+  border-radius: 12px;
+  background: #0d1d23;
+  text-align: center;
+  gap: 0;
+}
+.pqResults > div {
+  flex: 1;
+  display: grid;
+  gap: 1px;
+  color: #abc0c1;
+}
+.pqResults > div + div {
+  border-left: 1px solid var(--line);
+}
+.pqResults strong {
+  font-size: 32px;
+  color: var(--green);
+  font-weight: 600;
+}
+.pqResults > div + div strong {
+  color: #ff9c8c;
+}
+.pqStatus {
+  margin-top: 14px;
+  line-height: 1.75;
+  font-size: 13px;
+  text-align: center;
+  color: #e7d5ac;
+}
+.pqCard p.pqNote {
+  margin: 16px 0 0;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--muted);
+}
+@media (max-width: 480px) {
+  .pqLine button {
+    padding: 9px;
+  }
+  .pqFiles {
+    justify-content: center;
+  }
+  .pqCard .tabs button {
+    padding: 6px 10px;
+  }
+  .pqLine input {
+    font-size: 13px;
+    padding: 11px 8px;
+  }
+}
+.pqMode {
+  margin: 0 0 20px;
+}
+.pqWeb .pqBetween {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.pqWeb p {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #a4babb;
+  margin: 10px 0 0;
+}
+.pqWeb .pqFound {
+  padding: 10px 12px;
+  background: #142728;
+  color: #79e0bc;
+  border-radius: 9px;
+}
+.pqWeb .pqFound button {
+  padding: 6px 10px;
+}

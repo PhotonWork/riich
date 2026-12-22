@@ -16,6 +16,7 @@ export function Board({
   bot,
   noCall,
   toggle,
+  showSettlement,
 }: {
   s: TableState;
   legal: Action[];
@@ -26,6 +27,7 @@ export function Board({
   bot: string;
   noCall?: boolean;
   toggle?: () => void;
+  showSettlement?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, resize] = useState({ w: 800, h: 700 });
@@ -43,7 +45,7 @@ export function Board({
     mid = riverW * 6.45;
   const active = legal.length > 0,
     me = s.seat;
-  const turn = active ? me : s.turnActor;
+  const turn = showSettlement ? null : active ? me : s.turnActor;
   const buttons = legal.map((m, i) => ({ m, i })).filter((x) => x.m.type !== 'dahai');
   const canDiscard = legal.some((m) => m.type === 'dahai');
   const player = (t: string, i: number, drawn = false) => {
@@ -158,20 +160,28 @@ export function Board({
           </div>
         </div>
       </div>
-      {!review && (
+      {showSettlement ? (
         <div className="commands">
-          {buttons.map(({ m, i }) => (
-            <button key={i} className={m.type === 'none' ? '' : 'gold'} onClick={() => act(i)}>
-              {title(m)}
-            </button>
-          ))}
-          {!buttons.length && (
-            <div className={'status ' + (active ? 'your' : '')}>
-              <i />
-              {canDiscard ? '轮到你切牌' : 'Miai 行动中'}
-            </div>
-          )}
+          <button className="gold" onClick={showSettlement} title="返回结算（Esc）" autoFocus>
+            <Icon name="list" size={16} /> 返回结算
+          </button>
         </div>
+      ) : (
+        !review && (
+          <div className="commands">
+            {buttons.map(({ m, i }) => (
+              <button key={i} className={m.type === 'none' ? '' : 'gold'} onClick={() => act(i)}>
+                {title(m)}
+              </button>
+            ))}
+            {!buttons.length && (
+              <div className={'status ' + (active ? 'your' : '')}>
+                <i />
+                {canDiscard ? '轮到你切牌' : 'Miai 行动中'}
+              </div>
+            )}
+          </div>
+        )
       )}
       <div className="hand" style={{ width: side }}>
         {s.hand.map((t, i) => player(t, i))}
@@ -188,7 +198,7 @@ export function Board({
           </span>
         )}
       </div>
-      {!review && (
+      {!review && !showSettlement && (
         <button className={'noCall ' + (noCall ? 'checked' : '')} onClick={toggle} aria-pressed={noCall}>
           <span>{noCall ? '✓' : ''}</span>不鸣牌
         </button>

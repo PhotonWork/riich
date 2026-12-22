@@ -1,3 +1,5 @@
+import { Bonus } from './Bonus.tsx';
+import { declared, markers } from '../game/bonus.ts';
 import { Metrics } from './Home.tsx';
 import { placement, handList } from '../game/results.ts';
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -7,7 +9,7 @@ import type { AiClient } from '../ai/client.ts';
 import { reanalyze } from '../game/reanalyze.ts';
 import { download, Entry, combined, readGame, indexEntry } from '../game/history.ts';
 import { Icon } from './Icons.tsx';
-import { Board } from './Board.tsx';
+import { Board, names } from './Board.tsx';
 import { Tile } from './Tile.tsx';
 
 export const tone = (m: Decision) => (m.bad ? 'bad' : m.rank === 1 ? 'great' : m.rank === 2 ? 'good' : '');
@@ -186,6 +188,7 @@ export function History({
   const [frame, setFrame] = useState(-1);
   const hands = useMemo(() => (item ? handList(item) : []), [item]);
   const hand = hands.find((h) => frame >= h.start && frame < h.end);
+  const visibleHand = item && hand ? item.events.slice(hand.start, frame + 1) : [];
   const [only, setOnly] = useState(false);
   const [idx, setIdx] = useState(initial ? (item?.moves.findIndex((m) => m.at === initial.at) ?? -1) : -1);
   const moves = item?.moves ?? [],
@@ -257,7 +260,7 @@ export function History({
       ) : frame >= 0 && hand ? (
         <div className="look replayView">
           <Board
-            s={applyEvents(emptyTable(item.seat), item.events.slice(hand.start, frame + 1))}
+            s={applyEvents(emptyTable(item.seat), visibleHand)}
             legal={[]}
             act={() => {}}
             review
@@ -288,6 +291,14 @@ export function History({
                 下一步
               </button>
             </div>
+            {visibleHand
+              .filter((e) => e.type === 'hora' && declared(visibleHand, Number(e.actor)))
+              .map((win, i) => (
+                <div className="bonusBox" key={i}>
+                  <small>{names[(Number(win.actor) - item.seat + 4) % 4]} · 立直和牌</small>
+                  <Bonus ura indicators={markers(win.ura_markers)} />
+                </div>
+              ))}
             <div className="roundList">
               {hands.map((h) => (
                 <button

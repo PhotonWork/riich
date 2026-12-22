@@ -1,0 +1,8 @@
+*.cmd text eol=crlf
+*.command text eol=lf
+*.py text eol=lf
+*.safetensors binary
+*.wasm binary
+*.wav binary
+native/mikiri-cli binary
+*.exe binary

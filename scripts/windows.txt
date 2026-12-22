@@ -1,0 +1,14 @@
+雀研 · Windows 10 / 11 x64 便携版
+
+1. 在文件资源管理器中右键 ZIP → 全部解压。请保留整个文件夹。
+2. 双击 Start-Riich.cmd。保留启动窗口，默认浏览器会打开 http://127.0.0.1:5180/ 。
+3. 点击「开始对局」。推荐新版 Edge 或 Chrome。结束后关闭启动窗口。
+
+已含模型、Python、Node.js 和 Mikiri，无需另装开发工具。日常训练无需联网。
+可选的网页读取依赖 Chrome 和外部平台。请只读取有权访问的已结束牌谱。
+记录保存在当前电脑和浏览器内。更换浏览器、清理网站数据前请先导出重要对局。
+如果页面没有自动打开，请手动打开上方网址。不要直接打开 dist/index.html。
+
+雀研 https://github.com/PhotonWork/riich
+Miai Mahjong by nanomena https://riichi.miai.moe/
+授权见 public/licenses、native/LICENSE、runtime/LICENSE.txt、runtime/NODE-LICENSE.txt 及 node_modules/playwright-core。

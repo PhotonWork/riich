@@ -6,8 +6,19 @@ import { Driver, Action, Reveal, Settings } from './game/driver.ts';
 import { applyEvents, emptyTable } from './game/table.ts';
 import { Decision, judge, Option, options, RecordData, rounds, styles } from './game/review.ts';
 import { games, save, indexEntry, Entry } from './game/history.ts';
+import { PlayerQuery } from './ui/PlayerQuery.tsx';
 import { Home } from './ui/Home.tsx';
-import { unlock, play, announce, calls, Call, localVoice } from './sound.ts';
+import {
+  unlock,
+  play,
+  announce,
+  calls,
+  Call,
+  japanese,
+  stopVoices,
+  prepareVoices,
+  voiceNames,
+} from './sound.ts';
 import { Board } from './ui/Board.tsx';
 import { Stats, Advice, Rows, History } from './ui/Review.tsx';
 import { End } from './ui/End.tsx';
@@ -54,7 +65,7 @@ function App() {
   const [home, setHome] = useState(true);
   const [started, setStarted] = useState(false);
   const [openId, setOpenId] = useState<string>();
-  const [speech, setSpeech] = useState(false);
+  const [sampleSeat, setSampleSeat] = useState(0);
   const [cfg, setCfg] = useState(settings);
   const prefs = useRef(cfg);
   const [record, setRecord] = useState(() => fresh(cfg));
@@ -62,6 +73,8 @@ function App() {
   const [legal, setLegal] = useState<Action[]>([]);
   const [moves, setMoves] = useState<Decision[]>([]);
   const [reveal, setReveal] = useState<Reveal | null>(null);
+  // Only the settlement's Next button should resume the driver.
+  const [viewingBoard, setViewingBoard] = useState(false);
   const [ready, setReady] = useState(false),
     [progress, setProgress] = useState(0);
   const [error, setError] = useState(''),
@@ -90,7 +103,7 @@ function App() {
   const lastVolume = useRef(cfg.volume || 55);
   const update = (p: Partial<Settings>) => {
     Object.assign(prefs.current, p);
-    if (p.volume === 0 || p.voice === false) window.speechSynthesis?.cancel();
+    if (p.volume === 0 || p.voice === false) stopVoices();
     const v = { ...prefs.current };
     setCfg(v);
     try {
@@ -111,6 +124,8 @@ function App() {
     load((a, b) => setProgress(Math.floor((100 * a) / (b || 51487700))))
       .then(() => setReady(true))
       .catch((e) => setError(String(e)));
+    stopVoices();
+    if (p.voice && p.volume) prepareVoices();
     update(p);
     setHome(false);
     setStarted(true);
@@ -160,18 +175,10 @@ function App() {
     setPage('history');
   };
   useEffect(() => {
-    const checkVoice = () => setSpeech(Boolean(localVoice()));
-    checkVoice();
-    window.speechSynthesis?.addEventListener('voiceschanged', checkVoice);
-    const start = () => {
-      unlock();
-      checkVoice();
-    };
+    const start = () => unlock();
     window.addEventListener('pointerdown', start);
     window.addEventListener('keydown', start);
-
     return () => {
-      window.speechSynthesis?.removeEventListener('voiceschanged', checkVoice);
       window.removeEventListener('pointerdown', start);
       window.removeEventListener('keydown', start);
     };
@@ -269,6 +276,7 @@ function App() {
         }
 
         setMoves([...record.moves]);
+        setViewingBoard(false);
         setReveal(r);
         return new Promise((res) => {
           advance.current = res;
@@ -302,7 +310,11 @@ function App() {
         setPage(null);
         return;
       }
-      if (page || reveal || e.repeat) return;
+      if (page || e.repeat) return;
+      if (reveal) {
+        if (e.key === 'Escape') setViewingBoard((visible) => !visible);
+        return;
+      }
       if (e.key === 'Escape' || e.key === ' ') {
         const i = legal.findIndex((a) => a.type === 'none');
         if (i !== -1) {
@@ -329,6 +341,7 @@ function App() {
   };
   const close = () => setPage(null);
   const last = moves.at(-1);
+  const lastInHand = last && last.at >= record.events.length - s.events.length ? last : undefined;
   return (
     <>
       <header>
@@ -384,7 +397,8 @@ function App() {
           <div className="desk">
             <Board
               s={s}
-              legal={legal}
+              legal={reveal ? [] : legal}
+              showSettlement={reveal ? () => setViewingBoard(false) : undefined}
               act={act}
               half={cfg.half}
               bot={styles[cfg.bot]}
@@ -413,7 +427,7 @@ function App() {
             )}
           </div>
           <aside>
-            <Advice m={last} />
+            <Advice m={reveal ? lastInHand : last} />
             <Stats list={moves} info={() => setPage('info')} />
             <section className="recent">
               <h3>
@@ -437,11 +451,13 @@ function App() {
         </main>
       )}
       {warning && <div className="warning">{warning}</div>}
-      {(page || (!home && reveal)) && (
+      {(page || (!home && reveal && !viewingBoard)) && (
         <div
           className="shade"
           onClick={(e) => {
-            if (e.target === e.currentTarget && page && page !== 'import') close();
+            if (e.target !== e.currentTarget) return;
+            if (page && page !== 'import') close();
+            else if (!page && reveal) setViewingBoard(true);
           }}
         >
           {page === 'import' ? (
@@ -528,35 +544,60 @@ function App() {
                     />
                     <button onClick={() => play('drop', cfg.volume)}>试听</button>
                   </div>
-                  <label>中文报声</label>
+                  <label>日语报声</label>
                   <div className="tabs">
                     {[true, false].map((on) => (
                       <button
                         key={String(on)}
                         className={cfg.voice === on ? 'sel' : ''}
-                        onClick={() => update({ voice: on })}
+                        onClick={() => {
+                          update({ voice: on });
+                          if (on) prepareVoices();
+                        }}
                       >
                         {on ? '语音和音效' : '仅音效'}
                       </button>
                     ))}
                   </div>
-                  <div className="samples">
+                  {cfg.voice && (
+                    <>
+                      <div className="seatPreview" aria-label="选择试听座位">
+                        {['自己', '下家', '对家', '上家'].map((label, i) => (
+                          <button
+                            key={label}
+                            aria-pressed={sampleSeat === i}
+                            onClick={() => {
+                              stopVoices();
+                              setSampleSeat(i);
+                              announce('reach', cfg.volume, true, i);
+                            }}
+                          >
+                            {label} · {voiceNames[i]}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  <div className="samples japanese">
                     {(Object.keys(calls) as Call[]).map((k) => (
                       <button
                         key={k}
                         onClick={() => {
-                          window.speechSynthesis?.cancel();
-                          announce(k, cfg.volume, cfg.voice);
+                          stopVoices();
+                          announce(k, cfg.volume, cfg.voice, cfg.voice ? sampleSeat : 0);
                         }}
                       >
-                        {calls[k]}
+                        <b lang="ja">{japanese[k]}</b>
+                        <small>{calls[k]}</small>
                       </button>
                     ))}
                   </div>
                   <small>
-                    {speech
-                      ? '点击动作试听，所有座位使用本机中文语音。'
-                      : '浏览器未提供本机中文语音，使用不同的提示音。'}
+                    {!cfg.volume
+                      ? '当前已静音，请调高牌桌音量。'
+                      : cfg.voice
+                        ? '四家使用不同音色。选择座位试听立直，点击动作试听对应报声。'
+                        : '只播放提示音，不播放日语报声。'}
                   </small>
                   <label>陪练出牌速度</label>
                   <div className="tabs">
@@ -614,6 +655,8 @@ function App() {
               <End
                 r={reveal}
                 game={record}
+                last={lastInHand}
+                hide={() => setViewingBoard(true)}
                 home={goHome}
                 history={() => history(undefined, record.id)}
                 next={() => {
@@ -630,4 +673,6 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  location.pathname === '/player' ? <PlayerQuery /> : <App />,
+);
